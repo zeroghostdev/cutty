@@ -1,11 +1,13 @@
 # Cutty
 
-![Cutty logo](logo.png)
+<p align="center"><img src="logo.png" alt="Cutty logo" width="120"></p>
 
 **One long recording in. Tagged songs out.**
 
-Cutty splits a single long audio file (for example a vinyl rip or a full album bounce from your DAW)
+Cutty splits a single long audio file (a vinyl rip, a tape, or a full album bounce from your DAW)
 into songs and writes the tags for you.
+
+<p align="center"><img src="docs/screenshots/waveform.png" alt="Cutty: waveform with colored songs and draggable cut handles" width="760"></p>
 
 ## What it does
 
@@ -19,13 +21,33 @@ into songs and writes the tags for you.
 - Optional loudness match to streaming level (-14 LUFS, EBU R128) with a peak limiter.
 - Export as FLAC with title, artist, album, track number, year and embedded cover.
 
-## Requirements
+<p align="center">
+  <img src="docs/screenshots/search.png" alt="Searching for the album" width="370">
+  <img src="docs/screenshots/songs.png" alt="Song list and finished export" width="370">
+</p>
 
-- Linux (tested on Arch / GNOME, Wayland). The code is plain Tauri 2 and should also build on other systems.
-- [`ffmpeg`](https://ffmpeg.org) and `ffplay` on your `PATH`.
-- WebKitGTK 4.1 (Linux).
+## Download
 
-## Build
+Get the app for Linux, Windows and macOS from the [Releases page](https://github.com/zeroghostdev/cutty/releases).
+
+Cutty needs **ffmpeg** (with `ffplay`) installed:
+
+| System | Install |
+|---|---|
+| Windows | `winget install Gyan.FFmpeg` |
+| macOS | `brew install ffmpeg` |
+| Debian / Ubuntu | `sudo apt install ffmpeg` |
+| Arch | `sudo pacman -S ffmpeg` |
+
+The apps are not code-signed yet, so your system warns once:
+
+- **Windows:** SmartScreen says "Windows protected your PC". Click *More info*, then *Run anyway*.
+- **macOS:** If macOS says the app is damaged or from an unidentified developer, run
+  `xattr -cr /Applications/Cutty.app` once, then open it again.
+
+## Build it yourself
+
+You need Rust, `pnpm` and the [Tauri 2 prerequisites](https://tauri.app/start/prerequisites/).
 
 ```sh
 pnpm install
@@ -34,13 +56,12 @@ cargo build --release
 ./target/release/cutty "path/to/recording.wav"
 ```
 
-You need Rust, `pnpm` and the [Tauri 2 prerequisites](https://tauri.app/start/prerequisites/).
-
 ## Notes
 
 - The song list comes from MusicBrainz. Cutty asks at most one question per second, as their rules require.
   A search can take up to a minute.
 - Cutty is made for your own recordings. It does not remove copy protection.
+- The screenshots show a made-up demo recording.
 
 ## License
 

@@ -21,8 +21,10 @@ function fmt(sec) {
   const mm = h ? String(m).padStart(2, '0') : String(m);
   return (h ? h + ':' : '') + mm + ':' + String(s).padStart(2, '0');
 }
-function dirname(p) { const i = p.lastIndexOf('/'); return i > 0 ? p.slice(0, i) : '/'; }
-function basename(p) { return p.slice(p.lastIndexOf('/') + 1); }
+function sepOf(p) { return p.includes('\\') && !p.includes('/') ? '\\' : '/'; }   // Windows nutzt \
+function lastSep(p) { return Math.max(p.lastIndexOf('/'), p.lastIndexOf('\\')); }
+function dirname(p) { const i = lastSep(p); return i > 0 ? p.slice(0, i) : p.slice(0, i + 1) || '/'; }
+function basename(p) { return p.slice(lastSep(p) + 1); }
 function safe(s) { return s.replace(/[\\/:*?"<>|]/g, '_').trim(); }
 function show(id, on = true) { $(id).classList.toggle('hidden', !on); }
 function busy(on) { document.body.classList.toggle('busy', on); }
@@ -213,7 +215,7 @@ function outFolderName() {
   return safe(`${a} - ${al}`) + (y ? ` (${y})` : '');
 }
 function updateOut() {
-  S.outdir = S.parent.replace(/\/$/, '') + '/' + outFolderName();
+  S.outdir = S.parent.replace(/[\\/]$/, '') + sepOf(S.parent) + outFolderName();
   $('outPath').textContent = S.outdir.length > 58 ? '...' + S.outdir.slice(-55) : S.outdir;
 }
 

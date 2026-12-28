@@ -6,7 +6,7 @@ use serde_json::{json, Value};
 use std::{
     fs,
     io::Read,
-    path::Path,
+    path::{Path, PathBuf},
     process::{Child, Command, Stdio},
     sync::Mutex,
     thread,
@@ -72,13 +72,62 @@ struct ExportArgs {
     gain: f64,
 }
 
+
+// ------------------------------------------------------------ Werkzeuge (ffmpeg, ffplay)
+
+/// Sucht ein Programm: neben Cutty, an üblichen Orten, sonst im PATH.
+/// (Mac-Programme mit Fenster erben den PATH der Shell nicht, daher die festen Orte.)
+fn find_tool(name: &str) -> PathBuf {
+    let exe = if cfg!(windows) { format!("{name}.exe") } else { name.to_string() };
+    if let Ok(me) = std::env::current_exe() {
+        if let Some(dir) = me.parent() {
+            let p = dir.join(&exe);
+            if p.is_file() {
+                return p;
+            }
+        }
+    }
+    let mut dirs: Vec<String> = vec![
+        "/opt/homebrew/bin".into(),
+        "/usr/local/bin".into(),
+        "/opt/local/bin".into(),
+        "/usr/bin".into(),
+        "C:\\ffmpeg\\bin".into(),
+        "C:\\Program Files\\ffmpeg\\bin".into(),
+    ];
+    if let Ok(local) = std::env::var("LOCALAPPDATA") {
+        dirs.push(format!("{local}\\Microsoft\\WinGet\\Links"));
+    }
+    for d in dirs {
+        let p = Path::new(&d).join(&exe);
+        if p.is_file() {
+            return p;
+        }
+    }
+    PathBuf::from(exe)
+}
+
+/// Startet ein Hilfsprogramm, unter Windows ohne aufblitzendes Konsolenfenster.
+fn tool(name: &str) -> Command {
+    #[allow(unused_mut)]
+    let mut c = Command::new(find_tool(name));
+    #[cfg(windows)]
+    {
+        use std::os::windows::process::CommandExt;
+        c.creation_flags(0x0800_0000);
+    }
+    c
+}
+
+const NO_FFMPEG: &str = "ffmpeg was not found. Please install ffmpeg (see the README) and try again.";
+
 // ------------------------------------------------------------ Audio
 
 fn decode(path: &str) -> Result<Vec<f32>, String> {
-    let out = Command::new("ffmpeg")
+    let out = tool("ffmpeg")
         .args(["-v", "error", "-i", path, "-ac", "1", "-ar", "16000", "-f", "s16le", "-"])
         .output()
-        .map_err(|e| format!("ffmpeg not found: {e}"))?;
+        .map_err(|_| NO_FFMPEG.to_string())?;
     if !out.status.success() {
         return Err(format!(
             "ffmpeg could not read this file: {}",
@@ -226,11 +275,11 @@ fn num_after(text: &str, marker: &str, key: &str) -> Option<f64> {
 
 /// Gemessen nach EBU R128: Gesamtlautheit (LUFS) und True Peak (dB) des Bereichs start..end.
 fn measure_blocking(path: &str, start: f64, end: f64) -> Result<Loud, String> {
-    let out = Command::new("ffmpeg")
+    let out = tool("ffmpeg")
         .args(["-nostats", "-hide_banner", "-ss", &format!("{start:.3}"), "-to", &format!("{end:.3}")])
         .args(["-i", path, "-af", "ebur128=peak=true", "-f", "null", "-"])
         .output()
-        .map_err(|e| format!("ffmpeg not found: {e}"))?;
+        .map_err(|_| NO_FFMPEG.to_string())?;
     let text = String::from_utf8_lossy(&out.stderr).to_string();
     let lufs = num_after(&text, "Integrated loudness:", "I:").ok_or("Could not measure loudness.")?;
     let peak = num_after(&text, "True peak:", "Peak:").unwrap_or(0.0);
@@ -511,10 +560,10 @@ fn export_blocking(app: &AppHandle, a: ExportArgs) -> Result<String, String> {
             args.extend(["-metadata".into(), m]);
         }
         args.push(out.to_string_lossy().to_string());
-        let res = Command::new("ffmpeg")
+        let res = tool("ffmpeg")
             .args(&args)
             .output()
-            .map_err(|e| format!("ffmpeg not found: {e}"))?;
+            .map_err(|_| NO_FFMPEG.to_string())?;
         if !res.status.success() {
             return Err(format!("ffmpeg failed: {}", String::from_utf8_lossy(&res.stderr).trim()));
         }
@@ -545,14 +594,14 @@ fn kill_player(p: &Player) {
 #[tauri::command]
 fn play(path: String, start: f64, dur: f64, gain: f64, player: State<'_, Player>) -> Result<(), String> {
     kill_player(&player);
-    let mut cmd = Command::new("ffplay");
+    let mut cmd = tool("ffplay");
     cmd.args(["-nodisp", "-autoexit", "-loglevel", "quiet"]);
     cmd.args(["-ss", &format!("{:.3}", start.max(0.0)), "-t", &format!("{:.3}", dur.max(0.1))]);
     if gain.abs() > 0.05 {
         cmd.args(["-af", &format!("volume={gain:.2}dB,alimiter=limit=0.84:attack=3:release=40:level=disabled")]);
     }
     cmd.arg(&path).stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null());
-    let child = cmd.spawn().map_err(|e| format!("ffplay not found: {e}"))?;
+    let child = cmd.spawn().map_err(|_| "ffplay was not found. It comes with ffmpeg (see the README).".to_string())?;
     *player.0.lock().unwrap() = Some(child);
     Ok(())
 }
@@ -564,7 +613,13 @@ fn stop(player: State<'_, Player>) {
 
 #[tauri::command]
 fn reveal(path: String) {
-    let _ = Command::new("xdg-open").arg(path).spawn();
+    #[cfg(target_os = "windows")]
+    let prog = "explorer";
+    #[cfg(target_os = "macos")]
+    let prog = "open";
+    #[cfg(all(unix, not(target_os = "macos")))]
+    let prog = "xdg-open";
+    let _ = Command::new(prog).arg(path).spawn();
 }
 
 fn main() {
