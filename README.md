@@ -28,21 +28,20 @@ into songs and writes the tags for you.
 
 ## Download
 
-Get the app for Linux, Windows and macOS from the [Releases page](https://github.com/zeroghostdev/cutty/releases).
+Get the app for Windows and Linux from the [Releases page](https://github.com/zeroghostdev/cutty/releases).
 Install it and start it. ffmpeg is already inside, you do not need to install anything else.
 
 | System | File |
 |---|---|
 | Windows | `Cutty_x64-setup.exe` or the `.msi` |
-| macOS (Apple chip) | `Cutty_aarch64.dmg` |
-| macOS (Intel) | `Cutty_x64.dmg` |
 | Linux | `.AppImage`, `.deb` or `.rpm` |
 
 The apps are not code-signed yet, so your system warns once:
 
 - **Windows:** SmartScreen says "Windows protected your PC". Click *More info*, then *Run anyway*.
-- **macOS:** If macOS says the app is damaged or from an unidentified developer, run
-  `xattr -cr /Applications/Cutty.app` once, then open it again.
+- **Linux (AppImage):** make the file executable first (`chmod +x Cutty_*.AppImage`).
+
+macOS is not available yet. You can build it yourself (see below).
 
 ## Build it yourself
 
