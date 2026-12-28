@@ -40,6 +40,9 @@
           "ffmpeg"
         ]
       }
-    }
+    },
+    "externalBin": [
+      "binaries/cutty-ffmpeg"
+    ]
   }
 }

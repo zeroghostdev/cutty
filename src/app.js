@@ -314,7 +314,7 @@ async function startPlay(from, dur, key) {
   dur = Math.max(0.5, Math.min(dur, S.duration - from));
   try { await invoke('play', { path: S.path, start: from, dur, gain: gainDb() }); }
   catch (e) { return toast(String(e)); }
-  S.play = { from, dur, key, t0: performance.now() + 250 }; // ffplay braucht ca. 0,25 s zum Starten
+  S.play = { from, dur, key, t0: performance.now() + 100 };
   show('stopBtn', true); markPlaying(); tick();
 }
 function tick() {

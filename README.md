@@ -29,15 +29,14 @@ into songs and writes the tags for you.
 ## Download
 
 Get the app for Linux, Windows and macOS from the [Releases page](https://github.com/zeroghostdev/cutty/releases).
+Install it and start it. ffmpeg is already inside, you do not need to install anything else.
 
-Cutty needs **ffmpeg** (with `ffplay`) installed:
-
-| System | Install |
+| System | File |
 |---|---|
-| Windows | `winget install Gyan.FFmpeg` |
-| macOS | `brew install ffmpeg` |
-| Debian / Ubuntu | `sudo apt install ffmpeg` |
-| Arch | `sudo pacman -S ffmpeg` |
+| Windows | `Cutty_x64-setup.exe` or the `.msi` |
+| macOS (Apple chip) | `Cutty_aarch64.dmg` |
+| macOS (Intel) | `Cutty_x64.dmg` |
+| Linux | `.AppImage`, `.deb` or `.rpm` |
 
 The apps are not code-signed yet, so your system warns once:
 
@@ -47,10 +46,12 @@ The apps are not code-signed yet, so your system warns once:
 
 ## Build it yourself
 
-You need Rust, `pnpm` and the [Tauri 2 prerequisites](https://tauri.app/start/prerequisites/).
+You need Rust, `pnpm` and the [Tauri 2 prerequisites](https://tauri.app/start/prerequisites/)
+(on Linux also `alsa-lib`, for the sound preview).
 
 ```sh
 pnpm install
+scripts/fetch-ffmpeg.sh          # downloads the ffmpeg that gets bundled
 cd src-tauri
 cargo build --release
 ./target/release/cutty "path/to/recording.wav"
@@ -61,6 +62,7 @@ cargo build --release
 - The song list comes from MusicBrainz. Cutty asks at most one question per second, as their rules require.
   A search can take up to a minute.
 - Cutty is made for your own recordings. It does not remove copy protection.
+- Third-party software and licenses (FFmpeg, MusicBrainz, ...): see [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 - The screenshots show a made-up demo recording.
 
 ## License

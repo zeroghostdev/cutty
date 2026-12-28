@@ -7,18 +7,25 @@ use std::{
     fs,
     io::Read,
     path::{Path, PathBuf},
-    process::{Child, Command, Stdio},
+    process::Command,
+    sync::mpsc,
     sync::Mutex,
     thread,
     time::Duration,
 };
-use tauri::{AppHandle, Emitter, Manager, State};
+use tauri::{AppHandle, Emitter, State};
 
 const HOP: usize = 160; // 10 ms bei 16 kHz
 const FPS: f64 = 100.0;
 const UA: &str = "Cutty/0.1 (https://github.com/zeroghostdev/cutty)";
 
-struct Player(Mutex<Option<Child>>); // laufender ffplay-Prozess zum Vorhören
+enum AudioCmd {
+    Play(Vec<f32>),
+    Stop,
+}
+
+/// Sender zum Audio-Faden (der Ausgabestrom darf nicht zwischen Fäden wandern).
+struct Player(Mutex<Option<mpsc::Sender<AudioCmd>>>);
 
 struct AppState(Mutex<Vec<f32>>); // Leistung pro 10-ms-Frame der geladenen Aufnahme
 
@@ -78,12 +85,16 @@ struct ExportArgs {
 /// Sucht ein Programm: neben Cutty, an üblichen Orten, sonst im PATH.
 /// (Mac-Programme mit Fenster erben den PATH der Shell nicht, daher die festen Orte.)
 fn find_tool(name: &str) -> PathBuf {
-    let exe = if cfg!(windows) { format!("{name}.exe") } else { name.to_string() };
+    let ext = if cfg!(windows) { ".exe" } else { "" };
+    let exe = format!("{name}{ext}");
+    let bundled = format!("cutty-{name}{ext}"); // von Cutty mitgeliefert, neben dem Programm
     if let Ok(me) = std::env::current_exe() {
         if let Some(dir) = me.parent() {
-            let p = dir.join(&exe);
-            if p.is_file() {
-                return p;
+            for n in [&bundled, &exe] {
+                let p = dir.join(n);
+                if p.is_file() {
+                    return p;
+                }
             }
         }
     }
@@ -119,7 +130,7 @@ fn tool(name: &str) -> Command {
     c
 }
 
-const NO_FFMPEG: &str = "ffmpeg was not found. Please install ffmpeg (see the README) and try again.";
+const NO_FFMPEG: &str = "ffmpeg was not found. Please reinstall Cutty or put ffmpeg on your PATH.";
 
 // ------------------------------------------------------------ Audio
 
@@ -584,31 +595,81 @@ fn startup_file() -> Option<String> {
     std::env::args().skip(1).find(|a| Path::new(a).is_file())
 }
 
-fn kill_player(p: &Player) {
-    if let Some(mut c) = p.0.lock().unwrap().take() {
-        let _ = c.kill();
-        let _ = c.wait();
+/// Startet (einmal) den Audio-Faden mit dem Ausgabegerät und gibt den Sender zurück.
+fn audio_sender(p: &Player) -> Result<mpsc::Sender<AudioCmd>, String> {
+    let mut g = p.0.lock().unwrap();
+    if let Some(tx) = g.as_ref() {
+        return Ok(tx.clone());
+    }
+    let (tx, rx) = mpsc::channel::<AudioCmd>();
+    let (ready_tx, ready_rx) = mpsc::channel::<Result<(), String>>();
+    thread::spawn(move || {
+        let (stream, handle) = match rodio::OutputStream::try_default() {
+            Ok(v) => v,
+            Err(e) => {
+                let _ = ready_tx.send(Err(format!("No audio output found: {e}")));
+                return;
+            }
+        };
+        let _keep = stream;
+        let _ = ready_tx.send(Ok(()));
+        let mut sink: Option<rodio::Sink> = None;
+        while let Ok(cmd) = rx.recv() {
+            if let Some(s) = sink.take() {
+                s.stop();
+            }
+            if let AudioCmd::Play(samples) = cmd {
+                if let Ok(s) = rodio::Sink::try_new(&handle) {
+                    s.append(rodio::buffer::SamplesBuffer::new(2, 44100, samples));
+                    sink = Some(s);
+                }
+            }
+        }
+    });
+    match ready_rx.recv() {
+        Ok(Ok(())) => {
+            *g = Some(tx.clone());
+            Ok(tx)
+        }
+        Ok(Err(e)) => Err(e),
+        Err(_) => Err("The audio thread could not start.".into()),
     }
 }
 
-#[tauri::command]
-fn play(path: String, start: f64, dur: f64, gain: f64, player: State<'_, Player>) -> Result<(), String> {
-    kill_player(&player);
-    let mut cmd = tool("ffplay");
-    cmd.args(["-nodisp", "-autoexit", "-loglevel", "quiet"]);
-    cmd.args(["-ss", &format!("{:.3}", start.max(0.0)), "-t", &format!("{:.3}", dur.max(0.1))]);
+/// Ein Stück der Aufnahme als Rohton (Stereo, 44,1 kHz, f32) holen, mit gleicher Lautstärke-Kette wie der Export.
+fn decode_clip(path: &str, start: f64, dur: f64, gain: f64) -> Result<Vec<f32>, String> {
+    let mut cmd = tool("ffmpeg");
+    cmd.args(["-v", "error", "-ss", &format!("{:.3}", start.max(0.0)), "-t", &format!("{:.3}", dur.max(0.1))]);
+    cmd.args(["-i", path]);
     if gain.abs() > 0.05 {
         cmd.args(["-af", &format!("volume={gain:.2}dB,alimiter=limit=0.84:attack=3:release=40:level=disabled")]);
     }
-    cmd.arg(&path).stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null());
-    let child = cmd.spawn().map_err(|_| "ffplay was not found. It comes with ffmpeg (see the README).".to_string())?;
-    *player.0.lock().unwrap() = Some(child);
-    Ok(())
+    cmd.args(["-ac", "2", "-ar", "44100", "-f", "f32le", "-"]);
+    let out = cmd.output().map_err(|_| NO_FFMPEG.to_string())?;
+    if !out.status.success() {
+        return Err(format!("Could not read the audio: {}", String::from_utf8_lossy(&out.stderr).trim()));
+    }
+    Ok(out
+        .stdout
+        .chunks_exact(4)
+        .map(|b| f32::from_le_bytes([b[0], b[1], b[2], b[3]]))
+        .collect())
+}
+
+#[tauri::command]
+async fn play(path: String, start: f64, dur: f64, gain: f64, player: State<'_, Player>) -> Result<(), String> {
+    let samples = tauri::async_runtime::spawn_blocking(move || decode_clip(&path, start, dur, gain))
+        .await
+        .map_err(|e| e.to_string())??;
+    let tx = audio_sender(&player)?;
+    tx.send(AudioCmd::Play(samples)).map_err(|_| "The audio thread stopped.".to_string())
 }
 
 #[tauri::command]
 fn stop(player: State<'_, Player>) {
-    kill_player(&player);
+    if let Some(tx) = player.0.lock().unwrap().as_ref() {
+        let _ = tx.send(AudioCmd::Stop);
+    }
 }
 
 #[tauri::command]
@@ -623,18 +684,13 @@ fn reveal(path: String) {
 }
 
 fn main() {
-    let app = tauri::Builder::default()
+    tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
         .manage(AppState(Mutex::new(Vec::new())))
         .manage(Player(Mutex::new(None)))
         .invoke_handler(tauri::generate_handler![
             analyze, lookup, cover, plan, measure, export_songs, reveal, startup_file, play, stop
         ])
-        .build(tauri::generate_context!())
-        .expect("error while building Cutty");
-    app.run(|h, e| {
-        if let tauri::RunEvent::Exit = e {
-            kill_player(&h.state::<Player>());
-        }
-    });
+        .run(tauri::generate_context!())
+        .expect("error while running Cutty");
 }
