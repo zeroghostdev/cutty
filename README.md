@@ -7,7 +7,7 @@
 Cutty splits a single long audio file (a vinyl rip, a tape, or a full album bounce from your DAW)
 into songs and writes the tags for you.
 
-<p align="center"><img src="docs/screenshots/waveform.png" alt="Cutty: waveform with colored songs and draggable cut handles" width="760"></p>
+<p align="center"><img src="docs/demo.gif" alt="Cutty in action: split a recording into songs, drag a cut, name the songs, export" width="760"></p>
 
 ## What it does
 
@@ -21,6 +21,9 @@ into songs and writes the tags for you.
 - Optional loudness match to streaming level (-14 LUFS, EBU R128) with a peak limiter.
 - Export as FLAC with title, artist, album, track number, year and embedded cover.
 
+<p align="center">
+  <img src="docs/screenshots/waveform.png" alt="Waveform with colored songs and draggable cut handles" width="760">
+</p>
 <p align="center">
   <img src="docs/screenshots/search.png" alt="Searching for the album" width="370">
   <img src="docs/screenshots/songs.png" alt="Song list and finished export" width="370">
@@ -62,7 +65,7 @@ cargo build --release
   A search can take up to a minute.
 - Cutty is made for your own recordings. It does not remove copy protection.
 - Third-party software and licenses (FFmpeg, MusicBrainz, ...): see [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
-- The screenshots show a made-up demo recording.
+- The screenshots and the animation show a made-up demo recording.
 
 ## License
 
