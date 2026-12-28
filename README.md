@@ -6,7 +6,7 @@
 
 You only type artist and album. Cutty finds the song titles, places every cut, loads the cover and writes the tags.
 
-Cutty splits a single long audio file (a vinyl rip, a tape, or a full album bounce from your DAW)
+Cutty splits a single long audio file (a vinyl or CD rip, a tape, or a full album bounce from your DAW)
 into songs and writes the tags for you.
 
 <p align="center"><img src="docs/demo.gif" alt="Cutty in action: it finds the album, places every cut, names the songs, loads the cover and exports" width="760"></p>
