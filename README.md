@@ -4,10 +4,12 @@
 
 **One long recording in. Tagged songs out.**
 
+You only type artist and album. Cutty finds the song titles, places every cut, loads the cover and writes the tags.
+
 Cutty splits a single long audio file (a vinyl rip, a tape, or a full album bounce from your DAW)
 into songs and writes the tags for you.
 
-<p align="center"><img src="docs/demo.gif" alt="Cutty in action: split a recording into songs, drag a cut, name the songs, export" width="760"></p>
+<p align="center"><img src="docs/demo.gif" alt="Cutty in action: it finds the album, places every cut, names the songs, loads the cover and exports" width="760"></p>
 
 ## What it does
 
@@ -65,7 +67,8 @@ cargo build --release
   A search can take up to a minute.
 - Cutty is made for your own recordings. It does not remove copy protection.
 - Third-party software and licenses (FFmpeg, MusicBrainz, ...): see [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
-- The screenshots and the animation show a made-up demo recording.
+- The animation uses a made-up recording with the song lengths of *The Slip* by Nine Inch Nails, which the band released
+  under Creative Commons (CC BY-NC-SA). Titles and cover were found by Cutty itself. The screenshots show another made-up recording.
 
 ## License
 
