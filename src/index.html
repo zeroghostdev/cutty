@@ -1,0 +1,144 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Cutty</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main>
+
+  <header class="top">
+    <svg id="logo" class="logo" viewBox="0 0 256 256" aria-hidden="true">
+      <rect width="256" height="256" rx="64" fill="#FFD23F"/>
+      <g class="disc">
+        <circle cx="128" cy="132" r="96" fill="#1C1B22"/>
+        <circle cx="128" cy="132" r="80" fill="none" stroke="#3B3A47" stroke-width="3"/>
+        <circle cx="128" cy="132" r="64" fill="none" stroke="#3B3A47" stroke-width="3"/>
+        <circle cx="128" cy="132" r="48" fill="none" stroke="#3B3A47" stroke-width="3"/>
+        <circle cx="128" cy="132" r="34" fill="#FF6B4A"/>
+        <circle cx="128" cy="132" r="7" fill="#FFD23F"/>
+      </g>
+      <path d="M40 214 L216 50" stroke="#1C1B22" stroke-width="26" stroke-linecap="round"/>
+      <path d="M40 214 L216 50" stroke="#F4EDE0" stroke-width="14" stroke-linecap="round"/>
+    </svg>
+    <div>
+      <h1>Cutty</h1>
+      <p>One long recording in. Tagged songs out.</p>
+    </div>
+  </header>
+
+  <!-- Arbeitsanzeige -->
+  <section id="working" class="working hidden" role="status" aria-live="polite">
+    <svg class="w-disc" viewBox="0 0 64 64" aria-hidden="true">
+      <circle cx="32" cy="32" r="30" fill="#1C1B22"/>
+      <circle cx="32" cy="32" r="20" fill="none" stroke="#3B3A47" stroke-width="2"/>
+      <circle cx="32" cy="32" r="10" fill="#FFD23F"/>
+      <circle cx="32" cy="32" r="2.5" fill="#1C1B22"/>
+      <rect x="30" y="2" width="4" height="12" rx="2" fill="#FF6B4A"/>
+    </svg>
+    <div class="w-text">
+      <div id="workTitle" class="w-title"></div>
+      <div id="workSub" class="w-sub"></div>
+    </div>
+    <div id="workTime" class="w-time"></div>
+    <div class="indet"><i></i></div>
+  </section>
+
+  <!-- 1. Datei -->
+  <section id="drop" class="card lilac drop" tabindex="0">
+    <div class="drop-title" id="dropTitle">Drop your recording here</div>
+    <div class="drop-sub" id="dropSub">WAV, FLAC, MP3 and more</div>
+    <button class="btn ink" id="choose">Choose file</button>
+  </section>
+
+  <!-- 2. Album -->
+  <section id="info" class="card yellow hidden">
+    <div class="step">Which album is it?</div>
+    <div class="fields">
+      <label>Artist<input id="artist" placeholder="Linkin Park" autocomplete="off"></label>
+      <label>Album<input id="album" placeholder="Meteora" autocomplete="off"></label>
+      <label class="small">Year<input id="year" placeholder="2003" maxlength="4" autocomplete="off"></label>
+    </div>
+    <button id="gapless" class="switch" role="switch" aria-checked="false" type="button">
+      <span class="track"><span class="knob"></span></span>
+      <span class="sw-text">My songs run into each other (no gaps)</span>
+    </button>
+    <div class="row">
+      <button class="btn ink" id="find">Find album</button>
+      <span id="status" class="status"></span>
+    </div>
+    <div id="cands" class="chips hidden"></div>
+    <div id="manual" class="manual hidden">
+      Not found? Split evenly into
+      <input id="evenN" type="number" min="1" max="60" value="10">
+      songs
+      <button class="btn small" id="evenGo">Do it</button>
+    </div>
+  </section>
+
+  <!-- 3. Wellenform -->
+  <section id="wave" class="card dark hidden">
+    <div class="wave-head">
+      <div class="step light">Drag the handles to fix the cuts</div>
+      <div class="head-right">
+        <button class="btn small hidden" id="stopBtn">■ Stop</button>
+        <div id="dur" class="pill light"></div>
+      </div>
+    </div>
+    <div class="canvas-wrap"><canvas id="canvas"></canvas></div>
+    <div class="hint">Click a handle to hear the cut (4 s before and after). Click the waveform to play from there.
+      Arrow keys nudge the cut, Space plays it again or stops.</div>
+    <div id="warns" class="warns"></div>
+    <div class="loud">
+      <div id="loudInfo" class="loud-info">Measuring loudness ...</div>
+      <div class="loud-opts">
+        <button class="chip sel" id="loudOn">Streaming loudness (-14 LUFS)</button>
+        <button class="chip" id="loudOff">Leave as is</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- 4. Songs -->
+  <section id="tracks" class="card mint hidden">
+    <div class="tracks-head">
+      <img id="coverImg" class="cover hidden" alt="Cover">
+      <div>
+        <div class="step" id="albumTitle">Songs</div>
+        <div class="sub" id="albumSub"></div>
+      </div>
+    </div>
+    <ol id="list" class="list"></ol>
+  </section>
+
+  <!-- Export -->
+  <footer id="bar" class="bar hidden">
+    <div class="out">
+      <div class="out-label">Saves to</div>
+      <div id="outPath" class="out-path"></div>
+    </div>
+    <button class="btn" id="changeDir">Change</button>
+    <button class="btn coral big" id="export">Export songs</button>
+  </footer>
+
+  <section id="progress" class="card coralbg hidden">
+    <div class="step" id="progTitle">Cutting ...</div>
+    <div class="bar-track"><div id="progFill" class="bar-fill"></div></div>
+    <div id="progName" class="sub"></div>
+  </section>
+
+  <section id="done" class="card mint hidden">
+    <div class="done-title">Done!</div>
+    <div id="doneSub" class="sub"></div>
+    <div class="row">
+      <button class="btn ink" id="openDir">Open folder</button>
+      <button class="btn" id="again">Cut another</button>
+    </div>
+  </section>
+
+</main>
+<div id="toast" class="toast hidden"></div>
+<script src="app.js"></script>
+</body>
+</html>

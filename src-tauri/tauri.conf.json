@@ -1,0 +1,15 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "Cutty",
+  "version": "0.1.0",
+  "identifier": "app.cutty.splitter",
+  "build": { "frontendDist": "../src" },
+  "app": {
+    "withGlobalTauri": true,
+    "windows": [
+      { "title": "Cutty", "width": 1000, "height": 800, "minWidth": 820, "minHeight": 640 }
+    ],
+    "security": { "csp": null }
+  },
+  "bundle": { "active": false }
+}
